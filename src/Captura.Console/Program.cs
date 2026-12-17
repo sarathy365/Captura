@@ -521,6 +521,8 @@ namespace Captura
             if (StartOptions.Length > 0)
             {
                 var elapsed = 0;
+                Task<string> stopInputTask = IsInputRedirected ? In.ReadLineAsync() : null;
+                var inputClosed = false;
 
                 Write(TimeSpan.Zero);
 
@@ -528,6 +530,25 @@ namespace Captura
                 {
                     Thread.Sleep(1000);
                     Write(new string('\b', 8) + TimeSpan.FromSeconds(elapsed));
+
+                    if (!inputClosed && stopInputTask != null && stopInputTask.IsCompleted)
+                    {
+                        try
+                        {
+                            var command = stopInputTask.Result;
+                            if (string.Equals(command?.Trim(), "q", StringComparison.OrdinalIgnoreCase))
+                                break;
+
+                            if (command == null)
+                                inputClosed = true;
+                            else
+                                stopInputTask = In.ReadLineAsync();
+                        }
+                        catch
+                        {
+                            inputClosed = true;
+                        }
+                    }
                 }
 
                 Write(new string('\b', 8));
@@ -536,7 +557,8 @@ namespace Captura
             {
                 const string recordingText = "Press p to pause or resume, q to quit";
 
-                WriteLine(recordingText);
+                if (!IsInputRedirected)
+                    WriteLine(recordingText);
 
                 char ReadChar()
                 {
